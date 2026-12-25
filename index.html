@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>12週間ダイエット習慣化アプリ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Chart.js for Weight & Waist Trend -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Font Awesome for clean icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f0f9f4;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 84px; /* Space for bottom nav */
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 1.25rem;
+      box-shadow: 0 4px 14px -2px rgba(16, 185, 129, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      transition: transform 0.1s ease, box-shadow 0.2s ease;
+    }
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+    .check-item {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .check-item:active {
+      transform: scale(0.98);
+    }
+    .check-item.checked {
+      background-color: #ecfdf5;
+      border-color: #10b981;
+    }
+    .check-item.checked .check-circle {
+      background-color: #10b981;
+      border-color: #10b981;
+      color: white;
+    }
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out;
+    }
+    .accordion-item.open .accordion-content {
+      max-height: 600px;
+    }
+    .accordion-item.open .accordion-icon {
+      transform: rotate(180deg);
+    }
+    .accordion-icon {
+      transition: transform 0.25s ease;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      50% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .toast-pop {
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    /* Hide scrollbar for clean horizontal scroll */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="toast-pop bg-emerald-600 text-white px-5 py-3 rounded-full shadow-lg font-bold text-sm flex items-center gap-2 whitespace-nowrap">
+      <i class="fa-solid fa-sparkles text-yellow-300"></i>
+      <span id="toast-message">+10pt 獲得！</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-emerald-100 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full" id="header-day-badge">Day 1 / 84</span>
+          <span class="text-xs font-medium text-slate-500" id="header-week-badge">第1週</span>
+        </div>
+        <h1 class="text-base font-extrabold text-slate-800 mt-0.5" id="header-date">2026年12月26日 (土)</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="prev-day-btn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center active:bg-slate-200" aria-label="前の日">
+          <i class="fa-solid fa-chevron-left text-xs"></i>
+        </button>
+        <button id="next-day-btn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center active:bg-slate-200" aria-label="次の日">
+          <i class="fa-solid fa-chevron-right text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sync Status Banner -->
+  <div id="sync-banner" class="max-w-lg mx-auto px-4 pt-2">
+    <div class="flex items-center justify-between text-[11px] px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
+      <span class="flex items-center gap-1.5">
+        <i id="sync-icon" class="fa-solid fa-cloud text-emerald-500"></i>
+        <span id="sync-text">クラウド同期に接続中...</span>
+      </span>
+      <span class="font-bold">目標: 74〜76kg</span>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <main class="max-w-lg mx-auto px-4 py-3 space-y-4">
+
+    <!-- ==================== TAB 1: HOME ==================== -->
+    <section id="tab-home" class="space-y-4">
+
+      <!-- Weight Reminder Banner (Slightly strict but encouraging) -->
+      <div id="weight-reminder" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-weight-scale text-lg"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-amber-900">今日の体重はまだ未入力です</p>
+            <p class="text-xs text-amber-700">朝・トイレ後・朝食前の計測がおすすめ！</p>
+          </div>
+        </div>
+        <button onclick="switchTab('record')" class="shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm active:scale-95">
+          入力する
+        </button>
+      </div>
+
+      <!-- Summary Status Card -->
+      <div class="card p-4 bg-gradient-to-br from-emerald-500 to-teal-600 text-white">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <p class="text-xs text-emerald-100 font-medium">現在のランク</p>
+            <div class="flex items-center gap-2 mt-0.5">
+              <i class="fa-solid fa-medal text-yellow-300 text-lg"></i>
+              <span id="home-rank-name" class="text-lg font-black">スタート</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-emerald-100 font-medium">累計ポイント</p>
+            <p class="text-2xl font-black leading-none mt-0.5"><span id="home-total-pts">0</span><span class="text-xs font-semibold ml-1">pt</span></p>
+          </div>
+        </div>
+        <!-- Rank progress bar -->
+        <div class="bg-white/20 rounded-full h-2 w-full overflow-hidden mb-3">
+          <div id="rank-progress-bar" class="bg-yellow-300 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/20 text-center">
+          <div>
+            <p class="text-[11px] text-emerald-100">今日</p>
+            <p class="text-base font-extrabold"><span id="home-today-pts">0</span><span class="text-[10px] ml-0.5">pt</span></p>
+          </div>
+          <div>
+            <p class="text-[11px] text-emerald-100">連続達成</p>
+            <p class="text-base font-extrabold"><span id="home-streak">0</span><span class="text-[10px] ml-0.5">日</span></p>
+          </div>
+          <div>
+            <p class="text-[11px] text-emerald-100">現在体重</p>
+            <p class="text-base font-extrabold"><span id="home-current-weight">79.0</span><span class="text-[10px] ml-0.5">kg</span></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today's Workout Menu (Accordion) -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <span class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Today's Menu</span>
+            <h2 class="text-lg font-black text-slate-800" id="today-workout-title">ウォーキング（軽め）</h2>
+          </div>
+          <span id="today-workout-badge" class="text-xs font-bold bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full">15分</span>
+        </div>
+        <p id="today-workout-desc" class="text-xs text-slate-600 mb-3 leading-relaxed"></p>
+
+        <!-- Accordion Container for Exercises -->
+        <div id="workout-accordion" class="space-y-2"></div>
+
+        <!-- Tired Day Emergency Button -->
+        <div class="mt-4 pt-3 border-t border-slate-100">
+          <button id="tired-btn" onclick="openTiredModal()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+            <i class="fa-solid fa-mug-hot text-amber-500"></i>
+            今日は疲れた（最低限メニューへ）
+          </button>
+        </div>
+      </div>
+
+      <!-- Today's YouTube Recommendation -->
+      <div class="card p-4 border-2 border-red-50">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <i class="fa-brands fa-youtube text-red-500 text-xl"></i>
+            <h2 class="text-base font-extrabold text-slate-800">今日見るYouTube</h2>
+          </div>
+          <span id="yt-channel-badge" class="text-[11px] font-bold bg-red-50 text-red-600 px-2.5 py-0.5 rounded-full">竹脇まりな</span>
+        </div>
+        <p id="yt-title" class="text-sm font-bold text-slate-800 mb-1"></p>
+        <p id="yt-meta" class="text-xs text-slate-500 mb-3"></p>
+        <a id="yt-link" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-[0.98]">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          YouTubeで検索して選ぶ
+        </a>
+        <p class="text-[10px] text-slate-400 mt-2 text-center">※架空URL防止のため、公式チャンネルの関連検索ページが開きます</p>
+      </div>
+
+      <!-- Daily Action Checklist -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            今日のチェックリスト
+          </h2>
+          <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full" id="checklist-count">0 / 10</span>
+        </div>
+        <div id="checklist-container" class="space-y-2.5"></div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: WEEKLY ==================== -->
+    <section id="tab-weekly" class="hidden space-y-4">
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <p class="text-xs font-bold text-emerald-600" id="weekly-phase-name">第1〜2週：習慣づくり</p>
+            <h2 class="text-lg font-black text-slate-800" id="weekly-title">第1週のスケジュール</h2>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-slate-500">週間ポイント</p>
+            <p class="text-xl font-black text-emerald-600"><span id="weekly-pts">0</span><span class="text-xs ml-0.5">pt</span></p>
+          </div>
+        </div>
+        <div class="mb-3">
+          <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+            <span>週間達成率</span>
+            <span id="weekly-rate">0%</span>
+          </div>
+          <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+            <div id="weekly-rate-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div id="weekly-days-list" class="space-y-2"></div>
+      </div>
+
+      <div class="card p-4 bg-emerald-50/60 border border-emerald-100">
+        <h3 class="text-sm font-extrabold text-emerald-900 mb-1.5 flex items-center gap-2">
+          <i class="fa-solid fa-forward text-emerald-600"></i>
+          翌週の運動予定
+        </h3>
+        <p id="next-week-preview" class="text-xs text-emerald-800 leading-relaxed"></p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PROGRESS (12 WEEKS) ==================== -->
+    <section id="tab-progress" class="hidden space-y-4">
+      <div class="card p-4">
+        <h2 class="text-lg font-black text-slate-800 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-emerald-500"></i>
+          12週間の進捗サマリー
+        </h2>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="bg-emerald-50 rounded-xl p-3 text-center">
+            <p class="text-[11px] font-bold text-emerald-700">12週間総ポイント</p>
+            <p class="text-2xl font-black text-emerald-600 mt-0.5"><span id="prog-total-pts">0</span><span class="text-xs ml-0.5">pt</span></p>
+          </div>
+          <div class="bg-teal-50 rounded-xl p-3 text-center">
+            <p class="text-[11px] font-bold text-teal-700">7日間平均体重</p>
+            <p class="text-2xl font-black text-teal-600 mt-0.5"><span id="prog-avg-weight">-</span><span class="text-xs ml-0.5">kg</span></p>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center mb-4">
+          <div class="bg-slate-50 rounded-xl p-2.5">
+            <p class="text-[10px] text-slate-500 font-bold">運動日数</p>
+            <p class="text-lg font-black text-slate-800" id="prog-workout-days">0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5">
+            <p class="text-[10px] text-slate-500 font-bold">筋トレ回数</p>
+            <p class="text-lg font-black text-slate-800" id="prog-strength-days">0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5">
+            <p class="text-[10px] text-slate-500 font-bold">歩行回数</p>
+            <p class="text-lg font-black text-slate-800" id="prog-walk-days">0</p>
+          </div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3">
+          <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+            <span>食習慣の改善達成率</span>
+            <span id="prog-diet-rate">0%</span>
+          </div>
+          <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+            <div id="prog-diet-bar" class="bg-amber-500 h-full rounded-full" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weight Chart Card -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-extrabold text-slate-800">体重の推移 (目標: 74〜76kg)</h3>
+        </div>
+        <div class="h-56 w-full relative">
+          <canvas id="weightChart"></canvas>
+        </div>
+      </div>
+
+      <!-- CSV Export & Data Info -->
+      <div class="card p-4 space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-800">データ管理・バックアップ</h3>
+        <button onclick="exportCSV()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98]">
+          <i class="fa-solid fa-file-csv text-emerald-400"></i>
+          記録データをCSVで書き出す
+        </button>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          ※データはお使いのアカウント（クラウド）に自動保存されます。万が一のバックアップとして、週に1回程度のCSV書き出しをおすすめします。
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: RECORD & REFLECTION ==================== -->
+    <section id="tab-record" class="hidden space-y-4">
+      <div class="card p-4">
+        <h2 class="text-lg font-black text-slate-800 mb-1 flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-emerald-500"></i>
+          身体記録・振り返り
+        </h2>
+        <p class="text-xs text-slate-500 mb-4" id="record-date-label">2026年12月26日 (土) の記録</p>
+
+        <form id="record-form" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">体重 (kg)</label>
+              <input type="number" step="0.1" id="input-weight" placeholder="例: 78.5" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-base font-bold">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">ウエスト (cm)</label>
+              <input type="number" step="0.1" id="input-waist" placeholder="例: 88.0" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-base font-bold">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">運動時間 (分)</label>
+              <input type="number" id="input-exercise-min" placeholder="例: 20" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-base font-bold">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">睡眠時間 (時間)</label>
+              <input type="number" step="0.5" id="input-sleep" placeholder="例: 7.0" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-base font-bold">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">今日の体調</label>
+            <div class="grid grid-cols-5 gap-1.5" id="condition-selector">
+              <button type="button" data-val="絶好調" class="cond-btn py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">😆<br>最高</button>
+              <button type="button" data-val="良好" class="cond-btn py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">🙂<br>良好</button>
+              <button type="button" data-val="普通" class="cond-btn py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">😐<br>普通</button>
+              <button type="button" data-val="疲れ気味" class="cond-btn py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">😓<br>疲れ</button>
+              <button type="button" data-val="不調" class="cond-btn py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">🤒<br>不調</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 space-y-3">
+            <h3 class="text-xs font-extrabold text-emerald-700 uppercase">振り返り（入力すると +5pt）</h3>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">1. 今日できたこと</label>
+              <input type="text" id="input-ref-done" placeholder="例: 朝起きられた、ご飯を少し減らせた" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">2. 今日の運動の感想</label>
+              <input type="text" id="input-ref-workout" placeholder="例: スクワットで太ももに効いた" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">3. 明日意識すること</label>
+              <input type="text" id="input-ref-next" placeholder="例: 夕食の味噌汁を先に飲む" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm">
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary w-full py-3.5 rounded-xl font-black text-base shadow-md">
+            記録を保存する
+          </button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Tired Day Modal -->
+  <div id="tired-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl toast-pop">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-9 h-9 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+            <i class="fa-solid fa-heart text-lg"></i>
+          </span>
+          <h3 class="text-lg font-black text-slate-800">疲れた日の救済メニュー</h3>
+        </div>
+        <button onclick="closeTiredModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        お仕事お疲れさまです！ゼロにしないことが一番の成功です。今日は以下の<strong>最低限メニュー（約5分）</strong>だけでOKです！
+      </p>
+      <ul class="space-y-2 text-sm font-bold text-slate-700 bg-amber-50/70 p-3.5 rounded-2xl border border-amber-100">
+        <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500"></i> その場で足踏み 3分</li>
+        <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500"></i> 椅子スクワット 5回</li>
+        <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500"></i> 壁腕立て伏せ 5回</li>
+        <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500"></i> ストレッチ 2分</li>
+      </ul>
+      <p class="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl">
+        ※体調不良や関節の痛みがある場合は無理せず完全に休んでください。休むことも失敗ではありません。
+      </p>
+      <button onclick="completeTiredMenu()" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow-md active:scale-[0.98]">
+        最低限メニュー達成！(+10pt)
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-2 pb-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-600 font-bold">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span class="text-[10px]">ホーム</span>
+      </button>
+      <button onclick="switchTab('weekly')" id="nav-weekly" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium">
+        <i class="fa-solid fa-calendar-week text-lg"></i>
+        <span class="text-[10px]">週間</span>
+      </button>
+      <button onclick="switchTab('progress')" id="nav-progress" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium">
+        <i class="fa-solid fa-chart-pie text-lg"></i>
+        <span class="text-[10px]">進捗</span>
+      </button>
+      <button onclick="switchTab('record')" id="nav-record" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium">
+        <i class="fa-solid fa-pen text-lg"></i>
+        <span class="text-[10px]">記録</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Firebase & App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== CONSTANTS & PROGRAM DATA ====================
+    const START_DATE_STR = "2026-12-26";
+    const TOTAL_DAYS = 84;
+    const TARGET_WEIGHT = 75.0;
+    const START_WEIGHT = 79.0;
+
+    // Customizable Ranks
+    const RANKS = [
+      { min: 0, max: 499, name: "スタート" },
+      { min: 500, max: 999, name: "チャレンジャー" },
+      { min: 1000, max: 1999, name: "継続の達人" },
+      { min: 2000, max: 2999, name: "習慣化マスター" },
+      { min: 3000, max: 999999, name: "全力マスター" }
+    ];
+
+    // Checklist definitions
+    const CHECK_ITEMS_NORMAL = [
+      { id: "wake", label: "朝、決めた時間に起きる (5:00〜5:30)", pts: 5, cat: "life" },
+      { id: "walk", label: "朝のウォーキング・有酸素運動", pts: 15, cat: "walk" },
+      { id: "strength", label: "筋トレを実施する", pts: 20, cat: "strength" },
+      { id: "stretch", label: "ストレッチを実施する", pts: 5, cat: "life" },
+      { id: "breakfast", label: "朝食を適量食べる", pts: 5, cat: "diet" },
+      { id: "lunch", label: "昼食を適量食べる（給食）", pts: 5, cat: "diet" },
+      { id: "dinner", label: "夕食のご飯量を意識する", pts: 10, cat: "diet" },
+      { id: "snack", label: "間食を決めた量にする", pts: 5, cat: "diet" },
+      { id: "drink", label: "水・お茶を中心に飲む", pts: 5, cat: "diet" },
+      { id: "reflect", label: "その日の振り返りを入力する", pts: 5, cat: "life" }
+    ];
+
+    const CHECK_ITEMS_REST = [
+      { id: "wake", label: "朝、決めた時間に起きる", pts: 5, cat: "life" },
+      { id: "rest_ok", label: "しっかり休養・回復できた（休息日ボーナス）", pts: 15, cat: "life" },
+      { id: "stretch", label: "軽いストレッチ・散歩をした", pts: 5, cat: "life" },
+      { id: "breakfast", label: "朝食を適量食べる", pts: 5, cat: "diet" },
+      { id: "lunch", label: "昼食を適量食べる", pts: 5, cat: "diet" },
+      { id: "dinner", label: "夕食のご飯量を意識する", pts: 10, cat: "diet" },
+      { id: "snack", label: "間食を決めた量にする", pts: 5, cat: "diet" },
+      { id: "drink", label: "水・お茶を中心に飲む", pts: 5, cat: "diet" },
+      { id: "reflect", label: "その日の振り返りを入力する", pts: 5, cat: "life" }
+    ];
+
+    // Detailed Exercises (YouTube-style explanation)
+    const EXERCISES = {
+      A: [
+        {
+          name: "椅子スクワット",
+          target: "太もも・お尻（下半身全体）",
+          purpose: "大きな筋肉を動かし、基礎代謝を上げて痩せやすい体をつくる王道種目です。",
+          form: "足を肩幅に開き、お尻を後ろに引きながら椅子に軽く触れるまで腰を下ろし、ゆっくり立ちます。",
+          caution: "膝がつま先より前に出すぎないように注意。痛みが出たら浅めに。",
+          easy: "椅子に一度しっかり座ってから立つだけでもOKです。",
+          ytQuery: "椅子スクワット 初心者 正しいフォーム"
+        },
+        {
+          name: "壁腕立て伏せ",
+          target: "胸・二の腕・肩",
+          purpose: "上半身の引き締めと、姿勢を保つ筋力をつけます。",
+          form: "壁から一歩離れて肩幅より広めに手をつき、体を一直線に保ったまま胸を壁に近づけます。",
+          caution: "腰が反らないようお腹に軽く力を入れてください。",
+          easy: "壁に近づいて立つと負荷が軽くなり、無理なくできます。",
+          ytQuery: "壁腕立て伏せ 初心者"
+        },
+        {
+          name: "ヒップリフト",
+          target: "お尻・太ももの裏・体幹",
+          purpose: "お尻の筋肉を目覚めさせ、腰痛予防と引き締まった後ろ姿をつくります。",
+          form: "仰向けで膝を立て、お尻をキュッと締めながら肩から膝が一直線になるまで持ち上げます。",
+          caution: "腰を反りすぎないよう、お尻の力を意識します。",
+          easy: "上げる高さを半分にして、3秒キープから始めましょう。",
+          ytQuery: "ヒップリフト 正しいやり方 初心者"
+        },
+        {
+          name: "バードドッグ",
+          target: "お腹・背中・体幹（バランス）",
+          purpose: "全身の安定感を高め、日常の疲れにくい体づくりに効きます。",
+          form: "四つん這いから、右手と左足をゆっくり水平に伸ばし、2秒キープして戻します。",
+          caution: "呼吸を止めず、体が左右にグラつかないようゆっくり行います。",
+          easy: "最初は手と足を同時に上げず、片足だけ伸ばす方法でもOKです。",
+          ytQuery: "バードドッグ 体幹トレーニング 初心者"
+        }
+      ],
+      B: [
+        {
+          name: "ヒップヒンジ",
+          target: "太ももの裏・お尻・腰まわり",
+          purpose: "股関節を正しく使う感覚を身につけ、脂肪燃焼効率を高めます。",
+          form: "膝を軽く曲げたまま、背中を真っ直ぐにしてお辞儀をするようにお尻を後ろに引きます。",
+          caution: "背中が丸まらないよう、目線は少し前に向けます。",
+          easy: "手を太ももの上に置き、膝に向かって滑らせると分かりやすいです。",
+          ytQuery: "ヒップヒンジ やり方 初心者"
+        },
+        {
+          name: "カーフレイズ",
+          target: "ふくらはぎ（第二の心臓）",
+          purpose: "下半身の血流を促し、むくみ解消と歩行時の体力アップに効きます。",
+          form: "壁や椅子に手を添え、かかとをゆっくり高く上げ、ゆっくり下ろします。",
+          caution: "反動を使わず、下ろすときもコントロールしましょう。",
+          easy: "両足でキツければ、まずは10回からゆっくり行います。",
+          ytQuery: "カーフレイズ 正しいやり方"
+        },
+        {
+          name: "斜め腕立て伏せ",
+          target: "胸・二の腕・肩",
+          purpose: "壁腕立て伏せより少しだけ負荷を上げ、上半身の筋力を育てます。",
+          form: "テーブルや丈夫な椅子の縁に手をつき、体を一直線にして胸を近づけます。",
+          caution: "家具が動かないよう壁際などで安全に行ってください。",
+          easy: "角度が高い場所（キッチンカウンター等）を使うと楽になります。",
+          ytQuery: "斜め腕立て伏せ インクラインプッシュアップ 初心者"
+        },
+        {
+          name: "うつ伏せY・Tレイズ",
+          target: "背中（肩甲骨まわり）・姿勢改善",
+          purpose: "デスクワーク等で丸まりがちな背中を整え、代謝の良い姿勢にします。",
+          form: "うつ伏せになり、腕をYの字・Tの字に開いて親指を上に向け、ゆっくり床から浮かせます。",
+          caution: "首に力が入らないよう、顎を軽く引いて行います。",
+          easy: "腕を上げるのは床から数センチでも十分効果があります。",
+          ytQuery: "うつ伏せ Yレイズ Tレイズ 背中"
+        }
+      ]
+    };
+
+    // YouTube Recommendations by day/type (Real channels, safe search URLs)
+    const YT_MAP = {
+      walk: [
+        { ch: "竹脇まりな", title: "初心者向け 室内ウォーキング（10〜15分）", time: "約10〜15分", q: "竹脇まりな 室内ウォーキング 初心者" },
+        { ch: "竹脇まりな", title: "マンションOK 飛ばない有酸素運動", time: "約10〜15分", q: "竹脇まりな 飛ばない 有酸素 初心者" }
+      ],
+      strength: [
+        { ch: "オガトレ", title: "運動前の股関節・全身ストレッチ", time: "約5〜10分", q: "オガトレ 股関節 ストレッチ 初心者" },
+        { ch: "B-Flow", title: "筋トレ後のクールダウン＆疲労回復ヨガ", time: "約10分", q: "B-Flow 疲労回復 ヨガ ストレッチ" }
+      ],
+      stretch: [
+        { ch: "オガトレ", title: "朝に効く！肩甲骨・背中ほぐしストレッチ", time: "約5〜10分", q: "オガトレ 肩甲骨 ストレッチ" },
+        { ch: "B-Flow", title: "朝ヨガ 初心者向け 体を整えるフロー", time: "約10〜15分", q: "B-Flow 朝ヨガ 初心者" }
+      ],
+      rest: [
+        { ch: "B-Flow", title: "疲労回復・リラックスヨガ（寝る前にも）", time: "約10〜15分", q: "B-Flow 疲労回復 リラックスヨガ" },
+        { ch: "オガトレ", title: "全身をゆるめる回復ストレッチ", time: "約10分", q: "オガトレ 疲労回復 ストレッチ" }
+      ]
+    };
+
+    // ==================== STATE ====================
+    let appState = {
+      currentDateStr: START_DATE_STR,
+      days: {}, // dateStr -> { checks: {}, tiredDone: false, weight, waist, exerciseMin, sleep, condition, refDone, refWorkout, refNext }
+      userId: null,
+      db: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'diet-12w-app'
+    };
+    let weightChart = null;
+    let selectedCondition = "";
+
+    // ==================== DATE HELPERS ====================
+    function parseDate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function formatDateStr(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    function formatJPDate(str) {
+      const d = parseDate(str);
+      const w = ["日","月","火","水","木","金","土"][d.getDay()];
+      return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${w})`;
+    }
+    function getDayIndex(str) {
+      const diff = parseDate(str) - parseDate(START_DATE_STR);
+      return Math.floor(diff / (1000 * 60 * 60 * 24)) + 1;
+    }
+    function getWeekNumber(dayIdx) {
+      return Math.max(1, Math.min(12, Math.ceil(dayIdx / 7)));
+    }
+
+    function getPhaseInfo(week) {
+      if (week <= 2) return { name: "第1〜2週：習慣づくり", sets: "1〜2セット", reps: "8〜10回", rest: "60秒", walk: "15分" };
+      if (week <= 4) return { name: "第3〜4週：体力づくり", sets: "2セット", reps: "10〜12回", rest: "60秒", walk: "25〜30分" };
+      if (week <= 8) return { name: "第5〜8週：運動量を増やす", sets: "2〜3セット", reps: "12回", rest: "45〜60秒", walk: "30〜40分（短いジョグもOK）" };
+      return { name: "第9〜12週：習慣の定着", sets: "3セット", reps: "12〜15回", rest: "45秒", walk: "35〜45分" };
+    }
+
+    function getScheduleForDate(dateStr) {
+      const d = parseDate(dateStr);
+      const dow = d.getDay(); // 0:Sun, 1:Mon...
+      const dayIdx = getDayIndex(dateStr);
+      const week = getWeekNumber(dayIdx);
+      const phase = getPhaseInfo(week);
+
+      if (dow === 1) return { type: "strength", key: "A", title: "筋トレA（下半身・胸・体幹）", badge: phase.sets, desc: `各${phase.reps} × ${phase.sets}（休憩${phase.rest}）。フォーム重視でゆっくり行いましょう。`, isRest: false };
+      if (dow === 2) return { type: "walk", title: `ウォーキング（${phase.walk}）`, badge: phase.walk.split('（')[0], desc: "朝食前に無理のないペースで歩きましょう。雨の日は室内ウォーキング動画で代用OK！", isRest: false };
+      if (dow === 3) return { type: "strength", key: "B", title: "筋トレB（裏側・ふくらはぎ・背中）", badge: phase.sets, desc: `各${phase.reps} × ${phase.sets}（休憩${phase.rest}）。姿勢を良くする種目が中心です。`, isRest: false };
+      if (dow === 4) return { type: "stretch", title: "軽い有酸素運動・ストレッチ", badge: "15〜20分", desc: "疲労を抜く日です。YouTubeを見ながら気持ちよく体をほぐしましょう。", isRest: false };
+      if (dow === 5) {
+        if (week <= 4) return { type: "walk", title: `ウォーキング・軽い調整`, badge: "20分", desc: "第1〜4週は筋トレ週2回が基本です。余裕があれば軽い運動をしましょう。", isRest: false };
+        const altKey = (week % 2 === 1) ? "A" : "B";
+        return { type: "strength", key: altKey, title: `筋トレ${altKey}（週3回目）`, badge: phase.sets, desc: `各${phase.reps} × ${phase.sets}。疲れが強い場合はウォーキングやストレッチに変更してOKです。`, isRest: false };
+      }
+      if (dow === 6) return { type: "walk", title: "家族とのウォーキングなど", badge: "軽め", desc: "休日は楽しく歩くだけで十分です！予定があれば無理せず休養日に。", isRest: false };
+      return { type: "rest", title: "休息日・軽い散歩", badge: "休息ボーナス", desc: "筋肉と体を回復させる大切な日です。休むこともしっかりポイントになります。", isRest: true };
+    }
+
+    // ==================== FIREBASE INITIALIZATION ====================
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          updateSyncUI("オフライン（デモモード）", "fa-cloud-slash", "text-slate-500");
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        appState.db = db;
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        appState.userId = auth.currentUser?.uid || "anonymous";
+        updateSyncUI("クラウド同期中（自動保存）", "fa-cloud-arrow-up", "text-emerald-500");
+
+        // Listen to user's diet records
+        const colRef = collection(db, 'artifacts', appState.appId, 'users', appState.userId, 'days');
+        onSnapshot(colRef, (snapshot) => {
+          snapshot.forEach((docSnap) => {
+            appState.days[docSnap.id] = docSnap.data();
+          });
+          renderAll();
+        }, (err) => {
+          console.error("Firestore error:", err);
+          updateSyncUI("同期エラー（再試行中）", "fa-triangle-exclamation", "text-amber-500");
+        });
+      } catch (e) {
+        console.error(e);
+        updateSyncUI("接続できませんでした", "fa-cloud-slash", "text-red-500");
+      }
+    }
+
+    function updateSyncUI(text, iconClass, colorClass) {
+      document.getElementById('sync-text').textContent = text;
+      const icon = document.getElementById('sync-icon');
+      icon.className = `fa-solid ${iconClass} ${colorClass}`;
+    }
+
+    async function saveDayData(dateStr) {
+      const data = appState.days[dateStr] || {};
+      if (appState.db && appState.userId) {
+        try {
+          const docRef = doc(appState.db, 'artifacts', appState.appId, 'users', appState.userId, 'days', dateStr);
+          await setDoc(docRef, data, { merge: true });
+        } catch (e) {
+          console.error("Save error:", e);
+        }
+      }
+      renderAll();
+    }
+
+    // ==================== POINTS & CALCULATIONS ====================
+    function calcDayPoints(dateStr) {
+      const d = appState.days[dateStr];
+      if (!d) return 0;
+      const sched = getScheduleForDate(dateStr);
+      const items = sched.isRest ? CHECK_ITEMS_REST : CHECK_ITEMS_NORMAL;
+      let pts = 0;
+      if (d.checks) {
+        items.forEach(item => {
+          if (d.checks[item.id]) pts += item.pts;
+        });
+      }
+      if (d.tiredDone) pts += 10;
+      return pts;
+    }
+
+    function calcTotalPoints() {
+      return Object.keys(appState.days).reduce((sum, dateStr) => sum + calcDayPoints(dateStr), 0);
+    }
+
+    function calcStreak() {
+      let streak = 0;
+      let cur = parseDate(appState.currentDateStr);
+      while (true) {
+        const s = formatDateStr(cur);
+        if (calcDayPoints(s) > 0) {
+          streak++;
+          cur.setDate(cur.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function getRank(pts) {
+      return RANKS.find(r => pts >= r.min && pts <= r.max) || RANKS[0];
+    }
+
+    // ==================== UI HELPERS ====================
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      t.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 1800);
+    }
+
+    window.switchTab = function(tab) {
+      ['home', 'weekly', 'progress', 'record'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          nav.classList.add('text-emerald-600', 'font-bold');
+          nav.classList.remove('text-slate-400', 'font-medium');
+        } else {
+          nav.classList.remove('text-emerald-600', 'font-bold');
+          nav.classList.add('text-slate-400', 'font-medium');
+        }
+      });
+      if (tab === 'progress') renderWeightChart();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderAll() {
+      const dateStr = appState.currentDateStr;
+      const dayIdx = getDayIndex(dateStr);
+      const week = getWeekNumber(dayIdx);
+      const dayData = appState.days[dateStr] || { checks: {} };
+
+      // Header
+      document.getElementById('header-date').textContent = formatJPDate(dateStr);
+      document.getElementById('header-day-badge').textContent = `Day ${Math.max(1, dayIdx)} / ${TOTAL_DAYS}`;
+      document.getElementById('header-week-badge').textContent = `第${week}週`;
+
+      // Weight Reminder
+      const hasWeight = dayData.weight !== undefined && dayData.weight !== "" && dayData.weight !== null;
+      document.getElementById('weight-reminder').classList.toggle('hidden', hasWeight);
+
+      // Summary Card
+      const totalPts = calcTotalPoints();
+      const todayPts = calcDayPoints(dateStr);
+      const rank = getRank(totalPts);
+      document.getElementById('home-rank-name').textContent = rank.name;
+      document.getElementById('home-total-pts').textContent = totalPts;
+      document.getElementById('home-today-pts').textContent = todayPts;
+      document.getElementById('home-streak').textContent = calcStreak();
+
+      const progressPct = rank.max > 9999 ? 100 : Math.min(100, ((totalPts - rank.min) / (rank.max - rank.min + 1)) * 100);
+      document.getElementById('rank-progress-bar').style.width = `${progressPct}%`;
+
+      // Latest Weight
+      const weightDates = Object.keys(appState.days).filter(k => appState.days[k].weight).sort();
+      const latestW = weightDates.length ? appState.days[weightDates[weightDates.length - 1]].weight : START_WEIGHT;
+      document.getElementById('home-current-weight').textContent = Number(latestW).toFixed(1);
+
+      // Workout Card & Accordion
+      const sched = getScheduleForDate(dateStr);
+      document.getElementById('today-workout-title').textContent = sched.title;
+      document.getElementById('today-workout-badge').textContent = sched.badge;
+      document.getElementById('today-workout-desc').textContent = sched.desc;
+
+      const accEl = document.getElementById('workout-accordion');
+      accEl.innerHTML = '';
+      if (sched.type === 'strength' && EXERCISES[sched.key]) {
+        const phase = getPhaseInfo(week);
+        EXERCISES[sched.key].forEach((ex, i) => {
+          const item = document.createElement('div');
+          item.className = 'accordion-item border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50';
+          item.innerHTML = `
+            <button type="button" onclick="this.parentElement.classList.toggle('open')" class="w-full px-3.5 py-3 flex items-center justify-between text-left bg-white">
+              <div>
+                <p class="text-sm font-extrabold text-slate-800">${i+1}. ${ex.name}</p>
+                <p class="text-[11px] text-emerald-600 font-bold">${phase.reps} × ${phase.sets}・休憩${phase.rest}</p>
+              </div>
+              <i class="accordion-icon fa-solid fa-chevron-down text-slate-400 text-xs"></i>
+            </button>
+            <div class="accordion-content px-3.5 text-xs text-slate-700 space-y-2">
+              <div class="pt-2 pb-3 space-y-1.5 border-t border-slate-100">
+                <p><span class="font-bold text-emerald-700">🎯 どこに効く？</span> ${ex.target}</p>
+                <p><span class="font-bold text-emerald-700">💡 何のため？</span> ${ex.purpose}</p>
+                <p><span class="font-bold text-slate-800">フォーム：</span> ${ex.form}</p>
+                <p><span class="font-bold text-amber-600">注意点：</span> ${ex.caution}</p>
+                <p><span class="font-bold text-teal-600">簡単な方法：</span> ${ex.easy}</p>
+                <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.ytQuery)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 mt-1 text-red-600 font-bold underline">
+                  <i class="fa-brands fa-youtube"></i> YouTubeで動きを確認する
+                </a>
+              </div>
+            </div>
+          `;
+          accEl.appendChild(item);
+        });
+      }
+
+      // YouTube Card
+      const ytPool = YT_MAP[sched.type] || YT_MAP.walk;
+      const ytPick = ytPool[Math.abs(dayIdx) % ytPool.length];
+      document.getElementById('yt-channel-badge').textContent = ytPick.ch;
+      document.getElementById('yt-title').textContent = ytPick.title;
+      document.getElementById('yt-meta').textContent = `目安時間：${ytPick.time} ／ 公式チャンネル`;
+      document.getElementById('yt-link').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(ytPick.q)}`;
+
+      // Checklist
+      const listEl = document.getElementById('checklist-container');
+      listEl.innerHTML = '';
+      const items = sched.isRest ? CHECK_ITEMS_REST : CHECK_ITEMS_NORMAL;
+      let checkedCount = 0;
+      items.forEach(item => {
+        const isChecked = !!(dayData.checks && dayData.checks[item.id]);
+        if (isChecked) checkedCount++;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `check-item w-full p-3.5 rounded-2xl border-2 flex items-center justify-between text-left ${isChecked ? 'checked border-emerald-500 bg-emerald-50' : 'border-slate-100 bg-white'}`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="check-circle w-6 h-6 rounded-full border-2 ${isChecked ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent'} flex items-center justify-center shrink-0 transition">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+            <span class="text-sm font-bold ${isChecked ? 'text-emerald-900' : 'text-slate-700'}">${item.label}</span>
+          </div>
+          <span class="text-xs font-black px-2 py-0.5 rounded-full ${isChecked ? 'bg-emerald-200 text-emerald-800' : 'bg-slate-100 text-slate-500'}">+${item.pts}</span>
+        `;
+        btn.onclick = () => toggleCheck(item.id, item.pts);
+        listEl.appendChild(btn);
+      });
+      document.getElementById('checklist-count').textContent = `${checkedCount} / ${items.length}`;
+
+      // Record Form Values
+      document.getElementById('record-date-label').textContent = `${formatJPDate(dateStr)} の記録`;
+      document.getElementById('input-weight').value = dayData.weight ?? "";
+      document.getElementById('input-waist').value = dayData.waist ?? "";
+      document.getElementById('input-exercise-min').value = dayData.exerciseMin ?? "";
+      document.getElementById('input-sleep').value = dayData.sleep ?? "";
+      document.getElementById('input-ref-done').value = dayData.refDone ?? "";
+      document.getElementById('input-ref-workout').value = dayData.refWorkout ?? "";
+      document.getElementById('input-ref-next').value = dayData.refNext ?? "";
+      selectedCondition = dayData.condition || "";
+      updateConditionButtons();
+
+      // Render Weekly & Progress
+      renderWeekly(week);
+      renderProgress();
+    }
+
+    function toggleCheck(id, pts) {
+      const dateStr = appState.currentDateStr;
+      if (!appState.days[dateStr]) appState.days[dateStr] = { checks: {} };
+      if (!appState.days[dateStr].checks) appState.days[dateStr].checks = {};
+      const next = !appState.days[dateStr].checks[id];
+      appState.days[dateStr].checks[id] = next;
+      if (next) showToast(`+${pts}pt 獲得！ナイス！`);
+      saveDayData(dateStr);
+    }
+
+    window.openTiredModal = () => document.getElementById('tired-modal').classList.remove('hidden');
+    window.closeTiredModal = () => document.getElementById('tired-modal').classList.add('hidden');
+    window.completeTiredMenu = () => {
+      const dateStr = appState.currentDateStr;
+      if (!appState.days[dateStr]) appState.days[dateStr] = { checks: {} };
+      if (!appState.days[dateStr].tiredDone) {
+        appState.days[dateStr].tiredDone = true;
+        showToast("最低限メニュー達成！+10pt");
+        saveDayData(dateStr);
+      } else {
+        showToast("今日はすでに達成済みです！");
+      }
+      closeTiredModal();
+    };
+
+    function renderWeekly(week) {
+      const phase = getPhaseInfo(week);
+      document.getElementById('weekly-phase-name').textContent = phase.name;
+      document.getElementById('weekly-title').textContent = `第${week}週のスケジュール`;
+      const nextPhase = getPhaseInfo(Math.min(12, week + 1));
+      document.getElementById('next-week-preview').textContent = `翌週（第${Math.min(12, week+1)}週）：${nextPhase.name}。ウォーキング目安 ${nextPhase.walk}、筋トレ ${nextPhase.sets} を予定しています。`;
+
+      const listEl = document.getElementById('weekly-days-list');
+      listEl.innerHTML = '';
+      const weekStart = parseDate(START_DATE_STR);
+      weekStart.setDate(weekStart.getDate() + (week - 1) * 7);
+      let weekPts = 0;
+      let activeDays = 0;
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(weekStart);
+        d.setDate(d.getDate() + i);
+        const dStr = formatDateStr(d);
+        const sched = getScheduleForDate(dStr);
+        const pts = calcDayPoints(dStr);
+        weekPts += pts;
+        if (pts > 0) activeDays++;
+        const isCurrent = dStr === appState.currentDateStr;
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.onclick = () => { appState.currentDateStr = dStr; switchTab('home'); renderAll(); };
+        row.className = `w-full p-3 rounded-xl border flex items-center justify-between text-left ${isCurrent ? 'border-emerald-500 bg-emerald-50' : 'border-slate-100 bg-white'}`;
+        row.innerHTML = `
+          <div>
+            <p class="text-xs font-bold ${isCurrent ? 'text-emerald-700' : 'text-slate-500'}">${formatJPDate(dStr)}</p>
+            <p class="text-sm font-extrabold text-slate-800">${sched.title}</p>
+          </div>
+          <span class="text-xs font-black px-2.5 py-1 rounded-full ${pts > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}">${pts}pt</span>
+        `;
+        listEl.appendChild(row);
+      }
+      document.getElementById('weekly-pts').textContent = weekPts;
+      const rate = Math.round((activeDays / 7) * 100);
+      document.getElementById('weekly-rate').textContent = `${rate}%`;
+      document.getElementById('weekly-rate-bar').style.width = `${rate}%`;
+    }
+
+    function renderProgress() {
+      const totalPts = calcTotalPoints();
+      document.getElementById('prog-total-pts').textContent = totalPts;
+
+      let workoutDays = 0, strengthDays = 0, walkDays = 0, dietChecks = 0, dietTotal = 0;
+      const weights = [];
+      Object.keys(appState.days).forEach(k => {
+        const d = appState.days[k];
+        if (d.weight) weights.push({ date: k, w: Number(d.weight) });
+        if (d.checks) {
+          if (d.checks.strength || d.checks.walk || d.tiredDone) workoutDays++;
+          if (d.checks.strength) strengthDays++;
+          if (d.checks.walk) walkDays++;
+          ['breakfast','lunch','dinner','snack','drink'].forEach(c => {
+            dietTotal++;
+            if (d.checks[c]) dietChecks++;
+          });
+        }
+      });
+
+      weights.sort((a, b) => a.date.localeCompare(b.date));
+      const last7 = weights.slice(-7);
+      const avgW = last7.length ? (last7.reduce((s, x) => s + x.w, 0) / last7.length).toFixed(1) : "-";
+
+      document.getElementById('prog-avg-weight').textContent = avgW;
+      document.getElementById('prog-workout-days').textContent = workoutDays;
+      document.getElementById('prog-strength-days').textContent = strengthDays;
+      document.getElementById('prog-walk-days').textContent = walkDays;
+
+      const dietRate = dietTotal ? Math.round((dietChecks / dietTotal) * 100) : 0;
+      document.getElementById('prog-diet-rate').textContent = `${dietRate}%`;
+      document.getElementById('prog-diet-bar').style.width = `${dietRate}%`;
+    }
+
+    function renderWeightChart() {
+      const ctx = document.getElementById('weightChart').getContext('2d');
+      const dates = Object.keys(appState.days).filter(k => appState.days[k].weight).sort();
+      const labels = dates.length ? dates.map(d => d.slice(5)) : ['12/26'];
+      const data = dates.length ? dates.map(d => Number(appState.days[d].weight)) : [START_WEIGHT];
+
+      if (weightChart) weightChart.destroy();
+      weightChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: '体重 (kg)',
+            data,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            borderWidth: 3,
+            pointRadius: 4,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { suggestedMin: 72, suggestedMax: 80 }
+          }
+        }
+      });
+    }
+
+    // Condition selector
+    function updateConditionButtons() {
+      document.querySelectorAll('.cond-btn').forEach(btn => {
+        if (btn.dataset.val === selectedCondition) {
+          btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-700');
+          btn.classList.remove('border-slate-200', 'text-slate-600');
+        } else {
+          btn.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-700');
+          btn.classList.add('border-slate-200', 'text-slate-600');
+        }
+      });
+    }
+    document.querySelectorAll('.cond-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedCondition = btn.dataset.val;
+        updateConditionButtons();
+      });
+    });
+
+    // Form submit
+    document.getElementById('record-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const dateStr = appState.currentDateStr;
+      if (!appState.days[dateStr]) appState.days[dateStr] = { checks: {} };
+      const d = appState.days[dateStr];
+      d.weight = document.getElementById('input-weight').value;
+      d.waist = document.getElementById('input-waist').value;
+      d.exerciseMin = document.getElementById('input-exercise-min').value;
+      d.sleep = document.getElementById('input-sleep').value;
+      d.condition = selectedCondition;
+      d.refDone = document.getElementById('input-ref-done').value;
+      d.refWorkout = document.getElementById('input-ref-workout').value;
+      d.refNext = document.getElementById('input-ref-next').value;
+
+      if (d.refDone || d.refWorkout || d.refNext) {
+        if (!d.checks) d.checks = {};
+        d.checks.reflect = true;
+      }
+      showToast("記録を保存しました！");
+      saveDayData(dateStr);
+    });
+
+    // Date navigation
+    document.getElementById('prev-day-btn').addEventListener('click', () => {
+      const d = parseDate(appState.currentDateStr);
+      d.setDate(d.getDate() - 1);
+      appState.currentDateStr = formatDateStr(d);
+      renderAll();
+    });
+    document.getElementById('next-day-btn').addEventListener('click', () => {
+      const d = parseDate(appState.currentDateStr);
+      d.setDate(d.getDate() + 1);
+      appState.currentDateStr = formatDateStr(d);
+      renderAll();
+    });
+
+    // CSV Export
+    window.exportCSV = function() {
+      const rows = [["日付", "体重(kg)", "ウエスト(cm)", "運動時間(分)", "睡眠(時間)", "体調", "ポイント", "できたこと", "感想", "明日意識すること"]];
+      Object.keys(appState.days).sort().forEach(dateStr => {
+        const d = appState.days[dateStr];
+        rows.push([
+          dateStr,
+          d.weight || "",
+          d.waist || "",
+          d.exerciseMin || "",
+          d.sleep || "",
+          d.condition || "",
+          calcDayPoints(dateStr),
+          `"${(d.refDone || "").replace(/"/g, '""')}"`,
+          `"${(d.refWorkout || "").replace(/"/g, '""')}"`,
+          `"${(d.refNext || "").replace(/"/g, '""')}"`
+        ]);
+      });
+      const csvContent = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `diet_12weeks_record.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("CSVを書き出しました！");
+    };
+
+    // Init
+    renderAll();
+    initFirebase();
+  </script>
+</body>
+</html>
